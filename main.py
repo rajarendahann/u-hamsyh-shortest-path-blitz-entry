@@ -1,9 +1,8 @@
 import os
 import sys
-from collections import defaultdict
 from heapq import heappop, heappush
 
-def main():
+def main() -> None:
     input_dir = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
     output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
 
@@ -37,52 +36,69 @@ def main():
         w = int(next(it))
         adj[u].append((v, w))
 
-    source_queries = defaultdict(list)
+    source_queries: dict[int, list[tuple[int, int]]] = {}
     for q_idx in range(Q):
         s = int(next(it))
         t = int(next(it))
-        source_queries[s].append((t, q_idx))
+        queries_for_s = source_queries.get(s)
+        if queries_for_s is None:
+            source_queries[s] = [(t, q_idx)]
+        else:
+            queries_for_s.append((t, q_idx))
 
-    ans: list[int | None] = [None] * Q
+    ans: list[int] = [-1] * Q
+    INF = 10**30
+
+    dist: list[int] = [INF] * N
+    settled: list[bool] = [False] * N
+    t_to_indices: list[list[int]] = [[] for _ in range(N)]
+
+    _heappop = heappop
+    _heappush = heappush
 
     for s, t_list in source_queries.items():
-        target_set = set()
-        t_to_indices = defaultdict(list)
+        target_nodes: list[int] = []
         for t, q_idx in t_list:
-            target_set.add(t)
+            if not t_to_indices[t]:
+                target_nodes.append(t)
             t_to_indices[t].append(q_idx)
 
-        dist = {s: 0}
-        heap = [(0, s)]
-        rem_targets = len(target_set)
-        settled = set()
+        rem_targets = len(target_nodes)
+
+        dist[s] = 0
+        heap: list[tuple[int, int]] = [(0, s)]
+        touched: list[int] = [s]
 
         while heap and rem_targets > 0:
-            d, u = heappop(heap)
-            if u in settled:
+            d, u = _heappop(heap)
+            if settled[u]:
                 continue
-            settled.add(u)
+            settled[u] = True
 
-            if u in target_set:
+            if t_to_indices[u]:
                 for q_idx in t_to_indices[u]:
                     ans[q_idx] = d
                 rem_targets -= 1
                 if rem_targets == 0:
                     break
 
-            if d > dist.get(u, 10**30):
+            if d > dist[u]:
                 continue
 
             for v, w in adj[u]:
                 nd = d + w
-                if v not in dist or nd < dist[v]:
+                if nd < dist[v]:
+                    if dist[v] == INF:
+                        touched.append(v)
                     dist[v] = nd
-                    heappush(heap, (nd, v))
+                    _heappush(heap, (nd, v))
 
-        for t in target_set:
-            for q_idx in t_to_indices[t]:
-                if ans[q_idx] is None:
-                    ans[q_idx] = -1
+        for u in touched:
+            dist[u] = INF
+            settled[u] = False
+
+        for t in target_nodes:
+            t_to_indices[t].clear()
 
     with open(output_file, "w", encoding="utf-8") as out_f:
         out_f.write("\n".join(str(x) for x in ans) + "\n")
